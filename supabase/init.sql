@@ -90,23 +90,6 @@ create index if not exists survey_responses_status_idx on public.survey_response
 create index if not exists survey_responses_submitted_at_idx on public.survey_responses (submitted_at desc);
 
 -- ---------------------------------------------------------------------------
--- 审计表
--- ---------------------------------------------------------------------------
-create table if not exists public.survey_response_audit (
-  id uuid primary key default gen_random_uuid(),
-  response_id uuid,
-  respondent_id text,
-  action text not null check (action in ('insert', 'update', 'delete')),
-  actor_id uuid,
-  acted_at timestamptz not null default now(),
-  before_data jsonb,
-  after_data jsonb
-);
-
-create index if not exists survey_response_audit_acted_at_idx on public.survey_response_audit (acted_at desc);
-create index if not exists survey_response_audit_respondent_idx on public.survey_response_audit (respondent_id);
-
--- ---------------------------------------------------------------------------
 -- 辅助函数
 -- ---------------------------------------------------------------------------
 create or replace function public.is_staff(required_roles text[])
@@ -177,33 +160,6 @@ begin
 end;
 $$;
 
-create or replace function public.audit_survey_response()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-begin
-  if tg_op = 'INSERT' then
-    insert into public.survey_response_audit (response_id, respondent_id, action, actor_id, after_data)
-    values (new.id, new.respondent_id, 'insert', auth.uid(), to_jsonb(new));
-    return new;
-  elsif tg_op = 'UPDATE' then
-    insert into public.survey_response_audit (response_id, respondent_id, action, actor_id, before_data, after_data)
-    values (new.id, new.respondent_id, 'update', auth.uid(), to_jsonb(old), to_jsonb(new));
-    return new;
-  elsif tg_op = 'DELETE' then
-    insert into public.survey_response_audit (response_id, respondent_id, action, actor_id, before_data)
-    values (old.id, old.respondent_id, 'delete', auth.uid(), to_jsonb(old));
-    return old;
-  end if;
-  return null;
-end;
-$$;
-
--- 审计函数必须由触发器调用。撤销公开执行权限，避免被当作 Data API 接口。
-revoke all on function public.audit_survey_response() from public, anon, authenticated;
-
 drop trigger if exists trg_touch_survey_response on public.survey_responses;
 create trigger trg_touch_survey_response
 before insert or update on public.survey_responses
@@ -214,26 +170,22 @@ create trigger trg_flag_survey_quality
 before insert or update on public.survey_responses
 for each row execute function public.flag_survey_quality();
 
+-- 不再记录答卷修改审计。
 drop trigger if exists trg_audit_survey_response on public.survey_responses;
-create trigger trg_audit_survey_response
-after insert or update or delete on public.survey_responses
-for each row execute function public.audit_survey_response();
+drop function if exists public.audit_survey_response();
 
 -- ---------------------------------------------------------------------------
 -- 权限与 RLS
 -- ---------------------------------------------------------------------------
 alter table public.staff_roles enable row level security;
 alter table public.survey_responses enable row level security;
-alter table public.survey_response_audit enable row level security;
 
 revoke all on table public.staff_roles from anon, authenticated, public;
 revoke all on table public.survey_responses from anon, authenticated, public;
-revoke all on table public.survey_response_audit from anon, authenticated, public;
 
 grant select on table public.staff_roles to authenticated;
 grant insert on table public.survey_responses to anon;
 grant select, insert, update, delete on table public.survey_responses to authenticated;
-grant select on table public.survey_response_audit to authenticated;
 grant execute on function public.is_staff(text[]) to authenticated, anon;
 
 drop policy if exists staff_roles_select_own on public.staff_roles;
@@ -292,13 +244,6 @@ drop policy if exists survey_admin_delete on public.survey_responses;
 create policy survey_admin_delete
 on public.survey_responses
 for delete
-to authenticated
-using ((select public.is_staff(array['admin'])));
-
-drop policy if exists audit_admin_select on public.survey_response_audit;
-create policy audit_admin_select
-on public.survey_response_audit
-for select
 to authenticated
 using ((select public.is_staff(array['admin'])));
 

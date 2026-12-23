@@ -69,17 +69,6 @@ export type SurveyDraft = Omit<
   is_locked?: boolean
 }
 
-export interface AuditRecord {
-  id: string
-  response_id: string | null
-  respondent_id: string | null
-  action: 'insert' | 'update' | 'delete'
-  actor_id: string | null
-  acted_at: string
-  before_data: Record<string, unknown> | null
-  after_data: Record<string, unknown> | null
-}
-
 export interface OptionStat {
   key: string
   label: string

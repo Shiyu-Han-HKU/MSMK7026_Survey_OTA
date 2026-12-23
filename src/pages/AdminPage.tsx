@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { getCurrentRole, signInWithEmail, signOut } from '../lib/auth'
-import { deleteAdminResponse, fetchAuditRecords, fetchResponses, saveAdminResponse } from '../lib/responses'
+import { deleteAdminResponse, fetchResponses, saveAdminResponse } from '../lib/responses'
 import {
   BOOKING_CHANNELS,
   EXCEL_MATRIX_COLUMNS,
@@ -13,7 +13,7 @@ import {
   formatExcelBit,
 } from '../lib/surveySchema'
 import { isSupabaseConfigured } from '../lib/supabase'
-import type { AuditRecord, ResponseSource, ResponseStatus, SurveyDraft, SurveyResponse } from '../lib/types'
+import type { ResponseStatus, SurveyDraft, SurveyResponse } from '../lib/types'
 import { collectQualityFlags, validateSurvey } from '../lib/validation'
 
 type EditorState = SurveyDraft & { id?: string }
@@ -40,9 +40,7 @@ export default function AdminPage() {
   const [authError, setAuthError] = useState('')
   const [ready, setReady] = useState(false)
   const [rows, setRows] = useState<SurveyResponse[]>([])
-  const [audit, setAudit] = useState<AuditRecord[]>([])
   const [query, setQuery] = useState('')
-  const [sourceFilter, setSourceFilter] = useState<'all' | ResponseSource>('all')
   const [statusFilter, setStatusFilter] = useState<'all' | ResponseStatus>('all')
   const [qualityOnly, setQualityOnly] = useState(false)
   const [editor, setEditor] = useState<EditorState | null>(null)
@@ -51,9 +49,8 @@ export default function AdminPage() {
   const editorRef = useRef<HTMLElement | null>(null)
 
   const loadAll = useCallback(async () => {
-    const [responseRows, auditRows] = await Promise.all([fetchResponses(), fetchAuditRecords()])
+    const responseRows = await fetchResponses()
     setRows(responseRows)
-    setAudit(auditRows)
   }, [])
 
   useEffect(() => {
@@ -70,13 +67,12 @@ export default function AdminPage() {
 
   const filtered = useMemo(() => {
     return rows.filter((row) => {
-      if (sourceFilter !== 'all' && row.source !== sourceFilter) return false
       if (statusFilter !== 'all' && row.status !== statusFilter) return false
       if (qualityOnly && collectQualityFlags(row).length === 0 && (row.quality_flags ?? []).length === 0) return false
       if (query && !row.respondent_id.toLowerCase().includes(query.toLowerCase())) return false
       return true
     })
-  }, [qualityOnly, query, rows, sourceFilter, statusFilter])
+  }, [qualityOnly, query, rows, statusFilter])
 
   const editorKey = editor ? (editor.id ?? 'new') : null
 
@@ -117,7 +113,7 @@ export default function AdminPage() {
       return
     }
     if (editor.is_locked && editor.id) {
-      const confirmed = window.confirm('该历史答卷已锁定。确认仍要保存这次修改吗？系统会保留审计记录。')
+      const confirmed = window.confirm('该历史答卷已锁定。确认仍要保存这次修改吗？')
       if (!confirmed) return
     }
     try {
@@ -132,7 +128,7 @@ export default function AdminPage() {
   }
 
   async function onDelete(row: SurveyResponse) {
-    const confirmed = window.confirm(`确认删除答卷 ${row.respondent_id}？此操作会写入审计记录。`)
+    const confirmed = window.confirm(`确认删除答卷 ${row.respondent_id}？`)
     if (!confirmed) return
     try {
       await deleteAdminResponse(row.id)
@@ -190,12 +186,6 @@ export default function AdminPage() {
       <section className="panel">
         <div className="toolbar">
           <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="按 Respondent ID 筛选" />
-          <select value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value as 'all' | ResponseSource)}>
-            <option value="all">全部来源</option>
-            <option value="historical">historical</option>
-            <option value="online">online</option>
-            <option value="admin">admin</option>
-          </select>
           <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as 'all' | ResponseStatus)}>
             <option value="all">全部状态</option>
             <option value="submitted">submitted</option>
@@ -224,17 +214,6 @@ export default function AdminPage() {
                   onChange={(event) => setEditor({ ...editor, respondent_id: event.target.value })}
                   placeholder="留空则自动生成"
                 />
-              </label>
-              <label>
-                来源
-                <select
-                  value={editor.source ?? 'admin'}
-                  onChange={(event) => setEditor({ ...editor, source: event.target.value as ResponseSource })}
-                >
-                  <option value="admin">admin</option>
-                  <option value="online">online</option>
-                  <option value="historical">historical</option>
-                </select>
               </label>
               <label>
                 状态
@@ -395,7 +374,6 @@ export default function AdminPage() {
                 {EXCEL_MATRIX_COLUMNS.map((column) => (
                   <th key={column.field}>{column.field}</th>
                 ))}
-                <th>来源</th>
                 <th>状态</th>
                 <th>质量标记</th>
                 <th>操作</th>
@@ -404,7 +382,6 @@ export default function AdminPage() {
                 {EXCEL_MATRIX_COLUMNS.map((column) => (
                   <th key={`${column.field}-label`}>{column.label}</th>
                 ))}
-                <th>Source</th>
                 <th>Status</th>
                 <th>Quality flags</th>
                 <th>Actions</th>
@@ -416,7 +393,6 @@ export default function AdminPage() {
                   {EXCEL_MATRIX_COLUMNS.map((column) => (
                     <td key={`${row.id}-${column.field}`}>{matrixCell(row, column)}</td>
                   ))}
-                  <td>{row.source}</td>
                   <td>{row.status}</td>
                   <td>{(row.quality_flags ?? []).join(', ') || '—'}</td>
                   <td className="row-actions">
@@ -427,32 +403,6 @@ export default function AdminPage() {
                       删除
                     </button>
                   </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section className="panel">
-        <h2>修改审计记录</h2>
-        <div className="table-wrap">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>时间</th>
-                <th>动作</th>
-                <th>Respondent ID</th>
-                <th>操作者</th>
-              </tr>
-            </thead>
-            <tbody>
-              {audit.map((item) => (
-                <tr key={item.id}>
-                  <td>{new Date(item.acted_at).toLocaleString()}</td>
-                  <td>{item.action}</td>
-                  <td>{item.respondent_id}</td>
-                  <td>{item.actor_id ?? 'anonymous / system'}</td>
                 </tr>
               ))}
             </tbody>

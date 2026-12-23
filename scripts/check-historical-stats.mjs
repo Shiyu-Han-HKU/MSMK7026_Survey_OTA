@@ -83,8 +83,22 @@ for (const [field, dist] of Object.entries(q2Expected)) {
   }
 }
 
+let q4Unanswered = 0
+let q4Multiple = 0
+for (const row of records) {
+  const selected = ['Q4_Option_A', 'Q4_Option_B', 'Q4_Option_C', 'Q4_Option_D'].filter((field) => row[field] === 1).length
+  if (selected === 0) q4Unanswered += 1
+  if (selected > 1) q4Multiple += 1
+  if (selected !== 1) {
+    failed = true
+    console.error(`Q4 不是单选: ${row.Respondent_ID} 选中 ${selected} 项`)
+  }
+}
+assertEqual('q4_unanswered', q4Unanswered, 0)
+assertEqual('q4_multiple_selected', q4Multiple, 0)
+
 if (failed) {
   process.exit(1)
 }
 
-console.log('历史 30 份答卷汇总与 Travel_Dashboard.md 第 8 节基准一致。未改写任何个人记录。')
+console.log('历史 30 份答卷汇总与 Travel_Dashboard.md 第 8 节基准一致。Q4 每位受访者恰好选择一项。')

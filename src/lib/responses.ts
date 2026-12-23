@@ -1,5 +1,5 @@
 import { requireSupabase } from './supabase'
-import type { AuditRecord, SurveyDraft, SurveyResponse } from './types'
+import type { SurveyDraft, SurveyResponse } from './types'
 
 function normalizeFlags(row: SurveyResponse): SurveyResponse {
   const flags = row.quality_flags
@@ -69,16 +69,4 @@ export async function deleteAdminResponse(id: string): Promise<void> {
   const client = requireSupabase()
   const { error } = await client.from('survey_responses').delete().eq('id', id)
   if (error) throw error
-}
-
-export async function fetchAuditRecords(): Promise<AuditRecord[]> {
-  const client = requireSupabase()
-  const { data, error } = await client
-    .from('survey_response_audit')
-    .select('*')
-    .order('acted_at', { ascending: false })
-    .limit(200)
-
-  if (error) throw error
-  return (data ?? []) as AuditRecord[]
 }
