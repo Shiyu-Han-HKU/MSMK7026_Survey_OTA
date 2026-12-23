@@ -172,7 +172,6 @@ export default function AdminPage() {
         <div>
           <p className="eyebrow">Response management</p>
           <h1>答卷管理后台</h1>
-          <p>可查看、筛选、新增、编辑和删除答卷。主表按 Excel 答卷矩阵展示，历史记录保留来源标记，修改会写入审计日志。</p>
         </div>
         <button
           type="button"
@@ -293,7 +292,7 @@ export default function AdminPage() {
                 checked={Boolean(editor.q1_booking_ai_assistant)}
                 onChange={(event) => setEditor({ ...editor, q1_booking_ai_assistant: event.target.checked })}
               />
-              <span>历史字段：AI assistant（仅用于保留原始矩阵，不拆分）</span>
+              <span>AI assistant</span>
             </label>
             <div className="choice-list compact">
               {BOOKING_CHANNELS.map((item) => (
@@ -387,7 +386,6 @@ export default function AdminPage() {
         <div className="panel-head">
           <div>
             <h2>答卷矩阵</h2>
-            <p>列名与取值方式对齐 Survey_Respondent_Matrix.xlsx：多选为 1/0，Q2 为 1–5 分。点击编辑后会在上方打开该行答卷。</p>
           </div>
         </div>
         <div className="table-wrap matrix-wrap">

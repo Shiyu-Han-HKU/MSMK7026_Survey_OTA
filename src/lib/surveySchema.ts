@@ -107,7 +107,7 @@ export const DASHBOARD_Q1_CHANNELS = [
 ] as const
 
 export const DASHBOARD_Q1_BOOKING_DETAIL = [
-  { key: 'q1_booking_ai_assistant', en: 'AI assistant (historical combined field)', zh: 'AI 助手（历史合并字段）' },
+  { key: 'q1_booking_ai_assistant', en: 'AI assistant', zh: 'AI 助手' },
   { key: 'q1_booking_ai_redirect', en: 'Follow an AI recommendation to purchase elsewhere', zh: '跟随 AI 推荐跳转购买' },
   { key: 'q1_booking_ai_direct', en: 'Complete the booking directly through an AI assistant', zh: '直接通过 AI 助手完成预订' },
 ] as const

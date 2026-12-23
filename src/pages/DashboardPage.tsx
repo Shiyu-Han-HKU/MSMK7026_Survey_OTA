@@ -141,7 +141,6 @@ export default function DashboardPage() {
         <div>
           <p className="eyebrow">Travel Planning & Booking Survey</p>
           <h1>Travel Consumer Insights</h1>
-          <p>所有 KPI 与图表均由当前有效答卷动态计算，不使用写死数字。</p>
         </div>
         <div className="hero-meta">
           <div>
@@ -166,11 +165,6 @@ export default function DashboardPage() {
 
       {loadError && <div className="alert">{loadError}</div>}
       {loading && <p className="hint">正在刷新最新答卷…</p>}
-      {stats.qualityIssueCount > 0 && (
-        <div className="notice">
-          当前有 {stats.qualityIssueCount} 份有效答卷带有数据质量标记。历史矩阵按原始字段统计，未改写个人答案。
-        </div>
-      )}
 
       <section className="kpi-grid">
         {stats.kpis.map((kpi) => (
@@ -189,7 +183,6 @@ export default function DashboardPage() {
         <div className="panel-head">
           <div>
             <h2>Q1 Channel Behaviour</h2>
-            <p>Planning 与 Booking 分开计算。预订侧 AI 助手合并历史字段与新问卷拆分选项，原始答卷保持不变。</p>
           </div>
         </div>
         <div className="chart-box tall">
@@ -215,15 +208,17 @@ export default function DashboardPage() {
           </ResponsiveContainer>
         </div>
         <div className="detail-grid">
-          {stats.q1BookingDetail.map((item) => (
-            <article key={item.key}>
-              <p>{item.label}</p>
-              <strong>
-                {item.count} / {item.validN || '—'}
-              </strong>
-              <span>{item.validN ? formatPercent(item.percent) : '尚无该字段答卷'}</span>
-            </article>
-          ))}
+          {stats.q1BookingDetail
+            .filter((item) => item.key !== 'q1_booking_ai_redirect' && item.key !== 'q1_booking_ai_direct')
+            .map((item) => (
+              <article key={item.key}>
+                <p>{item.label}</p>
+                <strong>
+                  {item.count} / {item.validN || '—'}
+                </strong>
+                <span>{item.validN ? formatPercent(item.percent) : '尚无该字段答卷'}</span>
+              </article>
+            ))}
         </div>
       </section>
 
@@ -232,7 +227,6 @@ export default function DashboardPage() {
           <div className="panel-head">
             <div>
               <h2>Q2 Planning Difficulties</h2>
-              <p>1–2 分在左侧，4–5 分在右侧，3 分居中。</p>
             </div>
             <button type="button" className="ghost-btn" onClick={() => setQ2Sort(q2Sort === 'original' ? 'difficulty' : 'original')}>
               {q2Sort === 'original' ? '按高难度比例排序' : '恢复题目顺序'}
@@ -265,7 +259,6 @@ export default function DashboardPage() {
           <div className="panel-head">
             <div>
               <h2>Q3 Actual Travel Experiences</h2>
-              <p>多选比例可以合计超过 100%。</p>
             </div>
             <button type="button" className="ghost-btn" onClick={() => setQ3Sort(q3Sort === 'rank' ? 'original' : 'rank')}>
               {q3Sort === 'rank' ? '恢复题目顺序' : '按比例排序'}
@@ -294,7 +287,6 @@ export default function DashboardPage() {
         <div className="panel-head">
           <div>
             <h2>Q4 Supplier Benefit Discovery</h2>
-            <p>环形图展示四种信息获取行为。中心为 Q4 有效样本数。</p>
           </div>
         </div>
         <div className="q4-layout">
@@ -321,7 +313,6 @@ export default function DashboardPage() {
             </div>
           </div>
           <aside className="linkage-card">
-            <h3>并列观察，不作因果推断</h3>
             <p>
               Q3 入住后才发现权益：{' '}
               {stats.linkage.q3AfterCheckin
@@ -334,7 +325,6 @@ export default function DashboardPage() {
                 ? `${stats.linkage.q4BookingPage.count} / ${stats.linkage.q4BookingPage.validN} (${formatPercent(stats.linkage.q4BookingPage.percent)})`
                 : '—'}
             </p>
-            <p>这两项来自不同题目，只能并列查看，不能据此判断同一批受访者或因果关系。</p>
           </aside>
         </div>
       </section>
